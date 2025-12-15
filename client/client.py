@@ -4,9 +4,11 @@ import json
 import pygame
 import time
 
+
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
 pygame.display.set_caption('PatchFest Multiplayer Racer')
+
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
@@ -27,6 +29,7 @@ def discover_rooms(timeout=1.5):
             pass
 
     return found
+
 
 class Client:
     def __init__(self):
@@ -64,11 +67,28 @@ class Client:
         except:
             pass
 
+
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
 font = pygame.font.SysFont(None, 24)
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+
+# ---- precompute gradient background (fast: one Surface blit per frame) ----
+WIDTH, HEIGHT = screen.get_size()
+background = pygame.Surface((WIDTH, HEIGHT))
+
+top_color = (80, 80, 140)
+bottom_color = (120, 120, 180)
+
+
+for y in range(HEIGHT):
+    t = y / HEIGHT
+    r = int(top_color[0] + (bottom_color[0] - top_color[0]) * t)
+    g = int(top_color[1] + (bottom_color[1] - top_color[1]) * t)
+    b = int(top_color[2] + (bottom_color[2] - top_color[2]) * t)
+    pygame.draw.line(background, (r, g, b), (0, y), (WIDTH, y))
+# ---------------------------------------------------------------------------
 
 client = Client()
 
@@ -87,24 +107,31 @@ while running:
             running = False
 
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_LEFT]: dx = -5
-    if keys[pygame.K_RIGHT]: dx = 5
-    if keys[pygame.K_UP]: dy = -5
-    if keys[pygame.K_DOWN]: dy = 5
+    if keys[pygame.K_LEFT]:
+        dx = -5
+    if keys[pygame.K_RIGHT]:
+        dx = 5
+    if keys[pygame.K_UP]:
+        dy = -5
+    if keys[pygame.K_DOWN]:
+        dy = 5
 
     client.send_input(dx, dy)
 
-    # draw
-    screen.fill((30, 30, 30))
-    for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+    # ----- draw -----
+    # draw gradient background behind everything
+    screen.blit(background, (0, 0))
 
-    # Render text overlay
+    # players
+    for p in client.players:
+        pygame.draw.rect(screen, (0, 255, 0), (p["x"], p["y"], 40, 40))
+
+    # text overlay
     text = font.render("Use Arrow Keys to Move", True, (255, 255, 255))
     text.set_alpha(100)
     screen.blit(text, (10, 10))
 
-    # Render FPS
+    # FPS
     fps_text = font.render(f"FPS: {clock.get_fps():.2f}", True, (255, 255, 255))
     fps_text.set_alpha(100)
     screen.blit(fps_text, (screen.get_width() - fps_text.get_width() - 10, 10))
