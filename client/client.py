@@ -3,39 +3,48 @@ import threading
 import json
 import pygame
 import time
-
+import numpy as np
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
 
 # Discover rooms
-def discover_rooms(timeout=1.5):
+def discover_rooms(timeout=2):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    sock.settimeout(0.4)
+    sock.settimeout(0.5)
 
     found = []
     start = time.time()
 
     while time.time() - start < timeout:
-        sock.sendto(b"DISCOVER_ROOM", ("<broadcast>", DISCOVERY_PORT))
         try:
+            sock.sendto(b"DISCOVER_ROOM", ("127.0.0.1", DISCOVERY_PORT))
             data, addr = sock.recvfrom(1024)
             info = json.loads(data.decode())
             found.append(info)
-        except:
-            pass
+            break  # stop once found
 
+        except socket.timeout:
+            pass  # normal, keep trying
+
+        except ConnectionResetError:
+            pass  # 🔑 WINDOWS UDP QUIRK — ignore safely
+
+    sock.close()
     return found
+
+
 
 class Client:
     def __init__(self):
+        self.room_code = None
+
         self.sock = None
         self.players = []
         self.running = True
 
-    def connect(self, host):
+    def connect(self, host,port):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.connect((host, TCP_PORT))
+        self.sock.connect((host, port))
         threading.Thread(target=self.recv_loop, daemon=True).start()
 
     def recv_loop(self):
@@ -65,6 +74,7 @@ class Client:
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
+font = pygame.font.SysFont(None, 36)
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
 
@@ -72,13 +82,24 @@ client = Client()
 
 rooms = discover_rooms()
 if rooms:
-    print("Found rooms:", rooms)
-    client.connect(rooms[0]["host"])   # auto-join first found
+    room = rooms[0]
+    client.room_code = room["room_code"]  # ✅ STORE IT
+    client.connect(room["host"], room["tcp_port"])
+
+    pygame.display.set_caption(
+        f"Multiplayer Car Game - Room {room['room_code']}"
+    )
+    
 else:
     print("No rooms found.")
+    pygame.display.set_caption("Multiplayer Car Game (not connected)")
 
 running = True
 while running:
+    screen.fill((30, 30, 30))
+    if client.room_code:
+        text = font.render(f"Room Code: {client.room_code}", True, (255, 255, 255))
+        screen.blit(text, (20, 20))
     dx = dy = 0
     for e in pygame.event.get():
         if e.type == pygame.QUIT:
@@ -93,7 +114,7 @@ while running:
     client.send_input(dx, dy)
 
     # draw
-    screen.fill((30, 30, 30))
+    
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
