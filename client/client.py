@@ -68,6 +68,11 @@ pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
 
+pygame.font.init()
+font = pygame.font.SysFont(None, 36)  # default font, size 36
+instruction_text = font.render("Use Arrow Keys to Move", True, (255, 255, 255))
+instruction_pos = (20, 20)
+
 client = Client()
 
 rooms = discover_rooms()
@@ -96,7 +101,7 @@ while running:
     screen.fill((30, 30, 30))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
-
+    screen.blit(instruction_text, instruction_pos)
     pygame.display.flip()
     clock.tick(60)
 
