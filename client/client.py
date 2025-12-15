@@ -103,6 +103,11 @@ while running:
     text.set_alpha(100)
     screen.blit(text, (10, 10))
 
+    # Render FPS
+    fps_text = font.render(f"FPS: {clock.get_fps():.2f}", True, (255, 255, 255))
+    fps_text.set_alpha(100)
+    screen.blit(fps_text, (screen.get_width() - fps_text.get_width() - 10, 10))
+
     pygame.display.flip()
     clock.tick(60)
 
