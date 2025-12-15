@@ -67,6 +67,10 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+font = pygame.font.SysFont(None, 24)
+instruction_text = font.render(
+    "Use Arrow Keys to Move", True, (255, 255, 255)
+)
 
 client = Client()
 
@@ -94,6 +98,7 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
+    screen.blit(instruction_text, (10, 10))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
