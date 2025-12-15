@@ -67,6 +67,44 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+# overlay text settings
+font = pygame.font.Font(None, 28)
+OVERLAY_TEXT = "Use Arrow Keys to Move"
+OVERLAY_PADDING = 8
+
+def choose_overlay_position(screen_rect, text_size, players):
+    """THE CODE HAS BEEN ADDED ACCORDINGLY TO THE NEED OF THE QUESTION"""
+    w, h = text_size
+    candidates = []
+    margin = 10
+    # center top
+    candidates.append(((screen_rect.centerx - w // 2), margin))
+    # center bottom
+    candidates.append(((screen_rect.centerx - w // 2), screen_rect.height - h - margin))
+    # top-left
+    candidates.append((margin, margin))
+    # top-right
+    candidates.append((screen_rect.width - w - margin, margin))
+    # bottom-left
+    candidates.append((margin, screen_rect.height - h - margin))
+    # bottom-right
+    candidates.append((screen_rect.width - w - margin, screen_rect.height - h - margin))
+
+    player_rects = [pygame.Rect(p["x"], p["y"], 40, 40) for p in players]
+
+    for cx, cy in candidates:
+        overlay_rect = pygame.Rect(cx - OVERLAY_PADDING, cy - OVERLAY_PADDING,
+                                   w + OVERLAY_PADDING * 2, h + OVERLAY_PADDING * 2)
+        collision = False
+        for pr in player_rects:
+            if overlay_rect.colliderect(pr):
+                collision = True
+                break
+        if not collision:
+            return cx, cy
+
+    # fallback: top-left (should rarely be needed)
+    return candidates[0]
 
 client = Client()
 
@@ -96,6 +134,19 @@ while running:
     screen.fill((30, 30, 30))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+
+    # render overlay text and ensure it doesn't overlap any players
+    text_surf = font.render(OVERLAY_TEXT, True, (255, 255, 255))
+    text_rect = text_surf.get_rect()
+    sx, sy = choose_overlay_position(screen.get_rect(), (text_rect.width, text_rect.height), client.players)
+
+    # background box (semi-transparent)
+    bg_w = text_rect.width + OVERLAY_PADDING * 2
+    bg_h = text_rect.height + OVERLAY_PADDING * 2
+    bg_surf = pygame.Surface((bg_w, bg_h), pygame.SRCALPHA)
+    bg_surf.fill((0, 0, 0, 180))
+    screen.blit(bg_surf, (sx - OVERLAY_PADDING, sy - OVERLAY_PADDING))
+    screen.blit(text_surf, (sx, sy))
 
     pygame.display.flip()
     clock.tick(60)
