@@ -67,6 +67,7 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+font = pygame.font.SysFont(None, 22) 
 
 client = Client()
 
@@ -94,6 +95,9 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
+    fps = int(clock.get_fps())
+    fps_surface = font.render(f"FPS: {fps}", True, (255, 255, 255))
+    screen.blit(fps_surface, (880, 10))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
