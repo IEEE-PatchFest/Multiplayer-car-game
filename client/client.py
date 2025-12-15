@@ -8,10 +8,7 @@ import math
 import os
 
 
-#Prevent players from moving off-screen.
-#HERE WE HAVE ADDED:
-#X and Y movement constrained.
-#No clipping.
+#room code are shown here in the code, which room code visible and updates correctly when connected
 #the code is provided accordingly
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
@@ -43,6 +40,7 @@ class Client:
         self.players = []
         self.running = True
         self.connected = False
+        self.room = None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -62,6 +60,7 @@ class Client:
                     msg = json.loads(line.decode())
                     if msg["type"] == "welcome":
                         self.id = msg["id"]
+                        self.room = msg.get("room")
                         self.connected = True
                     elif msg["type"] == "state":
                         self.players = msg["players"]
@@ -177,14 +176,15 @@ def choose_overlay_position(screen_rect, text_size, players, occupied_rects=None
 
 client = Client()
 
+selected_room_code = None
 status = "Searching for rooms..."
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
     status = "Connecting..."
+    selected_room_code = rooms[0].get("code")
     client.connect(rooms[0]["host"])   # auto-join first found
 else:
-    print("No rooms found.")
     status = "No rooms found."
 
 running = True
@@ -219,6 +219,10 @@ while running:
     # render connection statuses (stacked) and ensure they don't overlap players or other overlays
     placed_overlays = []
     status_lines = ["Searching for rooms...", "Connecting...", "Connected!"]
+    # show room code when discovered / connected
+    room_code = client.room or selected_room_code
+    if room_code:
+        status_lines.append(f"Room: {room_code}")
     line_surfs = [font.render(s, True, (255, 255, 255)) for s in status_lines]
     max_w = max(surf.get_width() for surf in line_surfs)
     line_spacing = 4
