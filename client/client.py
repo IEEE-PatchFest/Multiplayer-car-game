@@ -182,6 +182,14 @@ while running:
     screen.blit(bg_surf, (sx - OVERLAY_PADDING, sy - OVERLAY_PADDING))
     screen.blit(text_surf, (sx, sy))
 
+    # draw FPS for adding frame per second as per the issue 3
+    fps_surf = font.render(f"{clock.get_fps():.1f} FPS", True, (255, 255, 0))
+    fps_rect = fps_surf.get_rect(topright=(screen.get_width() - 10, 10))
+    fps_bg = pygame.Surface((fps_rect.width + 6, fps_rect.height + 6), pygame.SRCALPHA)
+    fps_bg.fill((0, 0, 0, 150))
+    screen.blit(fps_bg, (fps_rect.x - 3, fps_rect.y - 3))
+    screen.blit(fps_surf, fps_rect)
+ 
     pygame.display.flip()
     clock.tick(60)
 
