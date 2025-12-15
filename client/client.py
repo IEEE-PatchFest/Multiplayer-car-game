@@ -65,6 +65,7 @@ class Client:
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
+font = pygame.font.SysFont(None, 24)
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
 
@@ -96,6 +97,11 @@ while running:
     screen.fill((30, 30, 30))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+
+    # Render text overlay
+    text = font.render("Use Arrow Keys to Move", True, (255, 255, 255))
+    text.set_alpha(100)
+    screen.blit(text, (10, 10))
 
     pygame.display.flip()
     clock.tick(60)
