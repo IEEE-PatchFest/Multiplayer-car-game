@@ -102,6 +102,12 @@ while running:
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
     screen.blit(instruction_text, instruction_pos)
+    
+    fps = int(clock.get_fps())
+    fps_text = font.render(f"FPS: {fps}", True, (255, 255, 0))
+    fps_pos = (screen.get_width() - 120, 20)
+    screen.blit(fps_text, fps_pos)  
+    
     pygame.display.flip()
     clock.tick(60)
 
