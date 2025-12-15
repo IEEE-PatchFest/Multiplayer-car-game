@@ -121,7 +121,7 @@ while running:
     for e in pygame.event.get():
         if e.type == pygame.QUIT:
             running = False
-
+#file added accordingly to the need of the question
     keys = pygame.key.get_pressed()
     if keys[pygame.K_LEFT]: dx = -5
     if keys[pygame.K_RIGHT]: dx = 5
@@ -153,3 +153,5 @@ while running:
 
 pygame.quit()
 client.running = False
+if client.sock:
+    client.sock.close()
