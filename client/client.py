@@ -76,11 +76,8 @@ instruction_pos = (20, 20)
 client = Client()
 
 rooms = discover_rooms()
-if rooms:
-    print("Found rooms:", rooms)
-    client.connect(rooms[0]["host"])   # auto-join first found
-else:
-    print("No rooms found.")
+client.connect("127.0.0.1")
+print("Connected to local server")
 
 running = True
 while running:
@@ -98,16 +95,27 @@ while running:
     client.send_input(dx, dy)
 
     # draw
-    screen.fill((30, 30, 30))
+    # Load texture once before main loop
+    texture = pygame.Surface((50,50))
+    texture.fill((40,40,70))
+    pygame.draw.circle(texture, (60,60,120), (25,25), 10)
+
+
+    for x in range(0, screen.get_width(), 50):
+        for y in range(0, screen.get_height(), 50):
+            screen.blit(texture, (x,y))
+
+
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+
     screen.blit(instruction_text, instruction_pos)
-    
+
+
     fps = int(clock.get_fps())
     fps_text = font.render(f"FPS: {fps}", True, (255, 255, 0))
     fps_pos = (screen.get_width() - 120, 20)
-    screen.blit(fps_text, fps_pos)  
-    
+    screen.blit(fps_text, fps_pos)
     pygame.display.flip()
     clock.tick(60)
 
