@@ -67,6 +67,17 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+background = pygame.Surface((1000, 700))
+
+top_color = (20, 20, 40)
+bottom_color = (40, 40, 70)
+
+for y in range(700):
+    ratio = y / 700
+    r = int(top_color[0] * (1 - ratio) + bottom_color[0] * ratio)
+    g = int(top_color[1] * (1 - ratio) + bottom_color[1] * ratio)
+    b = int(top_color[2] * (1 - ratio) + bottom_color[2] * ratio)
+    pygame.draw.line(background, (r, g, b), (0, y), (1000, y))
 
 client = Client()
 
@@ -94,6 +105,7 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
+    screen.blit(background, (0, 0))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
