@@ -8,7 +8,10 @@ import math
 import os
 
 
-#we have added the background image according as per the question including all the already existing code
+#Prevent players from moving off-screen.
+#HERE WE HAVE ADDED:
+#X and Y movement constrained.
+#No clipping.
 #the code is provided accordingly
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
@@ -202,7 +205,11 @@ while running:
     # draw
     # draw subtle background (no per-frame heavy work)
     screen.blit(bg_surf, (0, 0))
+    # Clamp player positions to screen bounds to prevent clipping/off-screen movement
+    sw, sh = screen.get_width(), screen.get_height()
     for p in client.players:
+        p["x"] = int(max(0, min(p.get("x", 0), sw - PLAYER_SIZE)))
+        p["y"] = int(max(0, min(p.get("y", 0), sh - PLAYER_SIZE)))
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
 
     # update status
