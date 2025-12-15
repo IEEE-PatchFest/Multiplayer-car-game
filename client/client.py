@@ -3,9 +3,12 @@ import threading
 import json
 import pygame
 import time
+import random
+import math
+import os
 
 
-# we are here displaying the status on the screen without overlapping any player rectangles and showing searching for room and other text. 
+#we have added the background image according as per the question including all the already existing code
 #the code is provided accordingly
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
@@ -78,6 +81,65 @@ font = pygame.font.Font(None, 28)
 OVERLAY_TEXT = "Use Arrow Keys to Move"
 OVERLAY_PADDING = 8
 
+def create_background(size):
+    """Create a subtle vertical gradient + light noise + vignette (cached)."""
+    w, h = size
+    surf = pygame.Surface((w, h)).convert()
+    # vertical gradient (dark -> slightly lighter)
+    for y in range(h):
+        t = y / (h - 1)
+        r = int(28 + t * 20)
+        g = int(30 + t * 24)
+        b = int(36 + t * 28)
+        pygame.draw.line(surf, (r, g, b), (0, y), (w, y))
+
+    # subtle noise (few random pixels)
+    noise = pygame.Surface((w, h), pygame.SRCALPHA)
+    for _ in range((w * h) // 140):
+        x = random.randrange(w)
+        y = random.randrange(h)
+        a = random.randint(6, 22)
+        noise.set_at((x, y), (255, 255, 255, a))
+    surf.blit(noise, (0, 0))
+
+    # light vignette (radial darkening)
+    vign = pygame.Surface((w, h), pygame.SRCALPHA)
+    cx, cy = w / 2.0, h / 2.0
+    maxd = math.hypot(cx, cy)
+    for y in range(h):
+        for x in range(w):
+            d = math.hypot(x - cx, y - cy) / maxd
+            a = int(80 * (d ** 1.6))  # gentle falloff
+            if a:
+                vign.set_at((x, y), (0, 0, 0, a))
+    surf.blit(vign, (0, 0))
+    return surf
+
+# pre-render background once for performance
+bg_surf = create_background(screen.get_size())
+# Blend optional background image (image.png) from the client folder
+checked_paths = [
+    os.path.join(os.path.dirname(__file__), "image.png"),
+    os.path.join(os.getcwd(), "image.png"),
+    os.path.join(os.path.dirname(os.path.dirname(__file__)), "image.png"),
+]
+image_path = None
+for p in checked_paths:
+    if os.path.exists(p):
+        image_path = p
+        break
+
+print("Looking for background image, checked:", checked_paths, " -> found:", image_path)
+if image_path:
+    try:
+        img = pygame.image.load(image_path).convert_alpha()
+        img = pygame.transform.smoothscale(img, screen.get_size())
+        img.set_alpha(120)  # semi-transparent so it doesn't obstruct gameplay
+        bg_surf.blit(img, (0, 0))
+        print("Loaded background image:", image_path)
+    except Exception as e:
+        print("Failed to load background image:", e)
+
 def choose_overlay_position(screen_rect, text_size, players, occupied_rects=None):
     """THE CODE HAS BEEN ADDED ACCORDINGLY TO THE NEED OF THE QUESTION"""
     w, h = text_size
@@ -138,7 +200,8 @@ while running:
     client.send_input(dx, dy)
 
     # draw
-    screen.fill((30, 30, 30))
+    # draw subtle background (no per-frame heavy work)
+    screen.blit(bg_surf, (0, 0))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
 
