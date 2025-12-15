@@ -4,8 +4,12 @@ import json
 import pygame
 import time
 
+
+# we are here displaying the status on the screen without overlapping any player rectangles and showing searching for room and other text. 
+#the code is provided accordingly
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
+PLAYER_SIZE = 40
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
@@ -32,6 +36,7 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.connected = False
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -51,6 +56,7 @@ class Client:
                     msg = json.loads(line.decode())
                     if msg["type"] == "welcome":
                         self.id = msg["id"]
+                        self.connected = True
                     elif msg["type"] == "state":
                         self.players = msg["players"]
             except:
@@ -72,7 +78,7 @@ font = pygame.font.Font(None, 28)
 OVERLAY_TEXT = "Use Arrow Keys to Move"
 OVERLAY_PADDING = 8
 
-def choose_overlay_position(screen_rect, text_size, players):
+def choose_overlay_position(screen_rect, text_size, players, occupied_rects=None):
     """THE CODE HAS BEEN ADDED ACCORDINGLY TO THE NEED OF THE QUESTION"""
     w, h = text_size
     candidates = []
@@ -90,16 +96,14 @@ def choose_overlay_position(screen_rect, text_size, players):
     # bottom-right
     candidates.append((screen_rect.width - w - margin, screen_rect.height - h - margin))
 
-    player_rects = [pygame.Rect(p["x"], p["y"], 40, 40) for p in players]
+    player_rects = [pygame.Rect(p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE) for p in players]
+    occupied_rects = occupied_rects or []
+    blockers = player_rects + list(occupied_rects)
 
     for cx, cy in candidates:
         overlay_rect = pygame.Rect(cx - OVERLAY_PADDING, cy - OVERLAY_PADDING,
                                    w + OVERLAY_PADDING * 2, h + OVERLAY_PADDING * 2)
-        collision = False
-        for pr in player_rects:
-            if overlay_rect.colliderect(pr):
-                collision = True
-                break
+        collision = any(overlay_rect.colliderect(b) for b in blockers)
         if not collision:
             return cx, cy
 
@@ -108,12 +112,15 @@ def choose_overlay_position(screen_rect, text_size, players):
 
 client = Client()
 
+status = "Searching for rooms..."
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
+    status = "Connecting..."
     client.connect(rooms[0]["host"])   # auto-join first found
 else:
     print("No rooms found.")
+    status = "No rooms found."
 
 running = True
 while running:
@@ -133,12 +140,39 @@ while running:
     # draw
     screen.fill((30, 30, 30))
     for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
+
+    # update status
+    if client.connected:
+        status = "Connected!"
+
+    # render connection statuses (stacked) and ensure they don't overlap players or other overlays
+    placed_overlays = []
+    status_lines = ["Searching for rooms...", "Connecting...", "Connected!"]
+    line_surfs = [font.render(s, True, (255, 255, 255)) for s in status_lines]
+    max_w = max(surf.get_width() for surf in line_surfs)
+    line_spacing = 4
+    total_h = sum(surf.get_height() for surf in line_surfs) + line_spacing * (len(line_surfs) - 1)
+
+    sx_stat, sy_stat = choose_overlay_position(screen.get_rect(), (max_w, total_h), client.players, placed_overlays)
+
+    bg_w_stat = max_w + OVERLAY_PADDING * 2
+    bg_h_stat = total_h + OVERLAY_PADDING * 2
+    bg_rect_stat = pygame.Rect(sx_stat - OVERLAY_PADDING, sy_stat - OVERLAY_PADDING, bg_w_stat, bg_h_stat)
+    placed_overlays.append(bg_rect_stat)
+    bg_surf_stat = pygame.Surface((bg_w_stat, bg_h_stat), pygame.SRCALPHA)
+    bg_surf_stat.fill((0, 0, 0, 180))
+    screen.blit(bg_surf_stat, (bg_rect_stat.x, bg_rect_stat.y))
+
+    y_off = 0
+    for surf in line_surfs:
+        screen.blit(surf, (sx_stat, sy_stat + y_off))
+        y_off += surf.get_height() + line_spacing
 
     # render overlay text and ensure it doesn't overlap any players
     text_surf = font.render(OVERLAY_TEXT, True, (255, 255, 255))
     text_rect = text_surf.get_rect()
-    sx, sy = choose_overlay_position(screen.get_rect(), (text_rect.width, text_rect.height), client.players)
+    sx, sy = choose_overlay_position(screen.get_rect(), (text_rect.width, text_rect.height), client.players, placed_overlays)
 
     # background box (semi-transparent)
     bg_w = text_rect.width + OVERLAY_PADDING * 2
@@ -155,3 +189,5 @@ pygame.quit()
 client.running = False
 if client.sock:
     client.sock.close()
+
+
