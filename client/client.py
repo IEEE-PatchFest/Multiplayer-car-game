@@ -6,6 +6,7 @@ import time
 
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
+pygame.display.set_caption('PatchFest Multiplayer Racer')
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
