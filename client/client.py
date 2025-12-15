@@ -6,9 +6,7 @@ import time
 import random
 import math
 import os
-#The window title is already set correctly  at line 32
-
-
+STATE_HOME = "home"
 STATE_DISCOVERING = "discovering"
 STATE_ROOM_SELECT = "room_select"
 STATE_CONNECTING = "connecting"
@@ -206,10 +204,13 @@ class Button:
 client = Client()
 
 # State management
-current_state = STATE_DISCOVERING
+current_state = STATE_HOME
 discovered_rooms = []
 selected_room_idx = 0
 start_button = None
+back_button = None
+join_room_btn = None
+create_room_btn = None
 
 running = True
 while running:
@@ -220,7 +221,12 @@ while running:
         if e.type == pygame.QUIT:
             running = False
         elif e.type == pygame.KEYDOWN:
-            if current_state == STATE_ROOM_SELECT:
+            if current_state == STATE_HOME:
+                if e.key == pygame.K_j:  # J for Join Room
+                    current_state = STATE_DISCOVERING
+                elif e.key == pygame.K_c:  # C for Create Room
+                    current_state = STATE_DISCOVERING
+            elif current_state == STATE_ROOM_SELECT:
                 if e.key == pygame.K_UP:
                     selected_room_idx = (selected_room_idx - 1) % len(discovered_rooms)
                 elif e.key == pygame.K_DOWN:
@@ -230,11 +236,60 @@ while running:
                     room = discovered_rooms[selected_room_idx]
                     client.connect(room["host"])
         elif e.type == pygame.MOUSEBUTTONDOWN:
-            if current_state == STATE_ROOM_SELECT and start_button and start_button.is_clicked(mouse_pos):
+            if current_state == STATE_HOME:
+                if join_room_btn and join_room_btn.is_clicked(mouse_pos):
+                    current_state = STATE_DISCOVERING
+                elif create_room_btn and create_room_btn.is_clicked(mouse_pos):
+                    current_state = STATE_DISCOVERING
+            elif current_state == STATE_ROOM_SELECT and start_button and start_button.is_clicked(mouse_pos):
                 if discovered_rooms:
                     current_state = STATE_CONNECTING
                     room = discovered_rooms[selected_room_idx]
                     client.connect(room["host"])
+            elif current_state == STATE_PLAYING and back_button and back_button.is_clicked(mouse_pos):
+                current_state = STATE_HOME
+                client.running = False
+                if client.sock:
+                    client.sock.close()
+                client = Client()
+
+    # State: Home Screen
+    if current_state == STATE_HOME:
+        screen.blit(bg_surf, (0, 0))
+        title = font_large.render("PatchFest Multiplayer Racer", True, (255, 255, 0))
+        screen.blit(title, (screen.get_width() // 2 - title.get_width() // 2, 100))
+        
+        subtitle = font.render("Welcome to the Game", True, (200, 200, 200))
+        screen.blit(subtitle, (screen.get_width() // 2 - subtitle.get_width() // 2, 200))
+        
+        # Join Room button
+        join_room_btn = Button(
+            screen.get_width() // 2 - 220,
+            350,
+            200,
+            60,
+            "Join Room",
+            (0, 100, 200),
+            (0, 150, 255)
+        )
+        join_room_btn.update(mouse_pos)
+        join_room_btn.draw(screen, font)
+        
+        # Create Room button
+        create_room_btn = Button(
+            screen.get_width() // 2 + 20,
+            350,
+            200,
+            60,
+            "Create Room",
+            (100, 100, 0),
+            (150, 150, 0)
+        )
+        create_room_btn.update(mouse_pos)
+        create_room_btn.draw(screen, font)
+        
+        hint = font.render("Press J to Join or C to Create (keyboard shortcuts)", True, (150, 150, 150))
+        screen.blit(hint, (screen.get_width() // 2 - hint.get_width() // 2, 500))
 
     # State: Discovering rooms
     if current_state == STATE_DISCOVERING:
@@ -339,6 +394,19 @@ while running:
         fps_bg.fill((0, 0, 0, 150))
         screen.blit(fps_bg, (fps_rect.x - 3, fps_rect.y - 3))
         screen.blit(fps_surf, fps_rect)
+
+        # Create and draw Back button
+        back_button = Button(
+            10,
+            10,
+            80,
+            40,
+            "Back",
+            (150, 0, 0),
+            (200, 0, 0)
+        )
+        back_button.update(mouse_pos)
+        back_button.draw(screen, font)
 
     pygame.display.flip()
     clock.tick(60)
