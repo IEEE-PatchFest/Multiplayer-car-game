@@ -13,7 +13,7 @@ def discover_rooms(timeout=1.5):
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     sock.settimeout(0.4)
 
-    found = []
+    found = {}
     start = time.time()
 
     while time.time() - start < timeout:
@@ -21,11 +21,12 @@ def discover_rooms(timeout=1.5):
         try:
             data, addr = sock.recvfrom(1024)
             info = json.loads(data.decode())
-            found.append(info)
-        except:
+            found[addr[0]]=info
+        except socket.timeout:
             pass
+    sock.close()
 
-    return found
+    return list(found.values())
 
 class Client:
     def __init__(self):
@@ -40,6 +41,7 @@ class Client:
 
     def recv_loop(self):
         buf = b""
+        self.id=None
         while self.running:
             try:
                 data = self.sock.recv(4096)
@@ -53,10 +55,16 @@ class Client:
                         self.id = msg["id"]
                     elif msg["type"] == "state":
                         self.players = msg["players"]
-            except:
+            except json.JSONDecodeError:
+                print("Bad JSON from server")
+            except Exception as e:
+                print("Recv error:",e)
                 break
+            
 
     def send_input(self, dx, dy):
+        if dx==0 and dy==0:
+            return
         msg = json.dumps({"dx": dx, "dy": dy}) + "\n"
         try:
             self.sock.sendall(msg.encode())
@@ -90,15 +98,18 @@ while running:
     if keys[pygame.K_UP]: dy = -5
     if keys[pygame.K_DOWN]: dy = 5
 
-    client.send_input(dx, dy)
+    if client.sock and (dx!=0 or dy!=0):
+        client.send_input(dx, dy)
 
     # draw
     screen.fill((30, 30, 30))
-    for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+    for p in list(client.players):
+        x=int(p.get("x",0))
+        y=int(p.get("y",0))
+        pygame.draw.rect(screen, (0,255,0), (x, y, 40, 40))
 
     pygame.display.flip()
     clock.tick(60)
 
-pygame.quit()
 client.running = False
+pygam.quit()
