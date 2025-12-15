@@ -36,7 +36,7 @@ class RoomServer:
                     reply = {
                         "type": "room",
                         "room_code": self.code,
-                        "host": socket.gethostbyname(socket.gethostname()),
+                        "host": addr[0],
                         "tcp_port": TCP_PORT,
                     }
                     sock.sendto(json.dumps(reply).encode(), addr)
@@ -55,7 +55,8 @@ class RoomServer:
             pid = f"P{len(self.clients)+1}"
             self.clients[conn] = {"id": pid, "x": 500, "y": 350}
 
-            conn.sendall(json.dumps({"type": "welcome", "id": pid}).encode()+b"\n")
+            conn.sendall(json.dumps({"type": "welcome","id": pid,"room_code": self.code}).encode() + b"\n")
+
             threading.Thread(target=self.client_receiver, args=(conn,), daemon=True).start()
 
     # TCP receive loop
