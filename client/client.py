@@ -4,12 +4,9 @@ import json
 import pygame
 import time
 
-
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
 
-
-# Discover rooms
 def discover_rooms(timeout=1.5):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -29,15 +26,21 @@ def discover_rooms(timeout=1.5):
 
     return found
 
+
 class Client:
     def __init__(self):
         self.sock = None
         self.players = []
         self.running = True
+        self.status = "Searching for rooms..."
+        self.room_code = "" 
+        
 
     def connect(self, host):
+        self.status = "Connecting..."
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.connect((host, TCP_PORT))
+        self.status = "Connected!"
         threading.Thread(target=self.recv_loop, daemon=True).start()
 
     def recv_loop(self):
@@ -53,6 +56,8 @@ class Client:
                     msg = json.loads(line.decode())
                     if msg["type"] == "welcome":
                         self.id = msg["id"]
+                        if "room_code" in msg:             
+                            self.room_code = msg["room_code"]
                     elif msg["type"] == "state":
                         self.players = msg["players"]
             except:
@@ -65,24 +70,38 @@ class Client:
         except:
             pass
 
+
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
-
-pygame.font.init()
-font = pygame.font.SysFont(None, 24)
-
-
+pygame.display.set_caption("PatchFest Multiplayer Racer")
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+bg_surface = pygame.Surface((1000, 700))
+
+top_color = (20, 20, 20)      
+bottom_color = (60, 60, 60)   
+
+for y in range(700):
+    blend = y / 700
+    r = int(top_color[0] * (1 - blend) + bottom_color[0] * blend)
+    g = int(top_color[1] * (1 - blend) + bottom_color[1] * blend)
+    b = int(top_color[2] * (1 - blend) + bottom_color[2] * blend)
+    pygame.draw.line(bg_surface, (r, g, b), (0, y), (1000, y))
+font = pygame.font.SysFont(None, 32)
+instruction_text = font.render("Use Arrow Keys to Move", True, (255, 255, 255))
 
 client = Client()
+print("Searching for rooms...\n")
 
 rooms = discover_rooms()
 if rooms:
-    print("Found rooms:", rooms)
-    client.connect(rooms[0]["host"])   # auto-join first found
+    print("Found rooms:\n", rooms)
+    if "room_code" in rooms[0]:                      
+        client.room_code = rooms[0]["room_code"] 
+    client.connect(rooms[0]["host"])
 else:
-    print("No rooms found.")
+    print("No rooms found.\n")
+    client.status = "No rooms found."
 
 running = True
 while running:
@@ -99,15 +118,22 @@ while running:
 
     client.send_input(dx, dy)
 
-    # draw
-    screen.fill((30, 30, 30))
+    screen.fill((80, 0, 0))
+
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
-    fps = clock.get_fps()
+    status_surface = font.render(client.status, True, (255, 255, 0))
+    screen.blit(status_surface, (15, 50))
+    room_surface = font.render(f"Room: {client.room_code}", True, (0, 200, 255))  
+    text_width = room_surface.get_width()                                         
+    screen_width = screen.get_width()                                            
+    screen.blit(room_surface, (screen_width - text_width - 15, 15)) 
+    fps = clock.get_fps()  
     fps_text = font.render(f"FPS: {int(fps)}", True, (255, 255, 255))
-    screen.blit(fps_text, (10, 10))  
+    screen.blit(fps_text, (15, 80))
 
+    screen.blit(instruction_text, (15, 120))
 
     pygame.display.flip()
     clock.tick(60)
