@@ -32,8 +32,10 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.status = "Searching for rooms..."
 
     def connect(self, host):
+        self.status = "Connecting..."
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.connect((host, TCP_PORT))
         threading.Thread(target=self.recv_loop, daemon=True).start()
@@ -51,6 +53,7 @@ class Client:
                     msg = json.loads(line.decode())
                     if msg["type"] == "welcome":
                         self.id = msg["id"]
+                        self.status = "Connected!"
                     elif msg["type"] == "state":
                         self.players = msg["players"]
             except:
@@ -67,7 +70,7 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
-
+font = pygame.font.SysFont(None, 24)
 client = Client()
 
 rooms = discover_rooms()
@@ -94,6 +97,8 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
+    status_surface = font.render(client.status, True, (255, 255, 255))
+    screen.blit(status_surface, (10, 10))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
