@@ -32,6 +32,7 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.id = None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -91,11 +92,16 @@ while running:
     if keys[pygame.K_DOWN]: dy = 5
 
     client.send_input(dx, dy)
-
+    
     # draw
     screen.fill((30, 30, 30))
     for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+        rect = pygame.Rect(p["x"], p["y"], 40, 40)
+        if p["id"] == client.id:
+            pygame.draw.rect(screen, (255, 255, 0), rect, 4)  
+            pygame.draw.rect(screen, (0, 200, 0), rect.inflate(-6, -6))  
+        else:
+            pygame.draw.rect(screen, (0, 255, 0), rect)
 
     pygame.display.flip()
     clock.tick(60)
