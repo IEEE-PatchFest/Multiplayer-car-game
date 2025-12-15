@@ -8,8 +8,7 @@ import math
 import os
 import logging
 from datetime import datetime
-
-# Configure logging
+#we have tried here fixing the console server using better discovering logs also as well as added error handling to ensure we provide the user a smooth experience
 logging.basicConfig(
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - %(message)s',
