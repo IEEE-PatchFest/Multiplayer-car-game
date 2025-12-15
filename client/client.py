@@ -6,6 +6,11 @@ import time
 
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
+WIDTH, HEIGHT = 1000, 700
+TCP_PORT = 50000
+SERVER_IP = "127.0.0.1"
+PLAYER_SPEED = 5
+ROAD_SPEED = 4
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
@@ -32,6 +37,7 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.id=None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -66,7 +72,14 @@ class Client:
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
+pygame.display.set_caption("Scrolling Road Client")
 clock = pygame.time.Clock()
+
+road_img = pygame.image.load("road.png").convert()
+road_img = pygame.transform.scale(road_img, (WIDTH, HEIGHT))
+
+road_y1 = 0
+road_y2 = -HEIGHT
 
 client = Client()
 
@@ -85,15 +98,25 @@ while running:
             running = False
 
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_LEFT]: dx = -5
-    if keys[pygame.K_RIGHT]: dx = 5
-    if keys[pygame.K_UP]: dy = -5
-    if keys[pygame.K_DOWN]: dy = 5
+    if keys[pygame.K_LEFT]: dx = -PLAYER_SPEED
+    if keys[pygame.K_RIGHT]: dx = PLAYER_SPEED
+    if keys[pygame.K_UP]: dy = -PLAYER_SPEED
+    if keys[pygame.K_DOWN]: dy = PLAYER_SPEED
 
-    client.send_input(dx, dy)
+    if dx or dy:
+        client.send_input(dx, dy)
 
-    # draw
-    screen.fill((30, 30, 30))
+    road_y1 += ROAD_SPEED
+    road_y2 += ROAD_SPEED
+
+    if road_y1 >= HEIGHT:
+        road_y1 = -HEIGHT
+    if road_y2 >= HEIGHT:
+        road_y2 = -HEIGHT
+
+    screen.blit(road_img, (0, road_y1))
+    screen.blit(road_img, (0, road_y2))
+
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
