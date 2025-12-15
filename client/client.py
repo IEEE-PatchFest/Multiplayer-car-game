@@ -7,6 +7,17 @@ import time
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
 
+ROAD_WIDTH = 360
+LANE_COUNT = 3
+LANE_WIDTH = ROAD_WIDTH // LANE_COUNT
+
+ROAD_COLOR = (100, 100, 100)
+LANE_LINE_COLOR = (200, 200, 200)
+GRASS_COLOR = (40, 150, 40)
+PLAYER_COLOR = (0, 300, 0)
+
+PLAYER_SIZE = 40
+
 # Discover rooms
 def discover_rooms(timeout=1.5):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -62,6 +73,28 @@ class Client:
             self.sock.sendall(msg.encode())
         except:
             pass
+def road_x(screen_width):
+    return (screen_width - ROAD_WIDTH) // 2
+
+def lane_center_x(lane, screen_width):
+    return road_x(screen_width) + lane * LANE_WIDTH + LANE_WIDTH // 2
+
+def draw_dashed_line(surface, color, x, height, dash=20):
+    y = 0
+    while y < height:
+        pygame.draw.line(surface, color, (x, y), (x, y + dash), 2)
+        y += dash * 2
+
+def draw_road(surface):
+    w, h = surface.get_size()
+    rx = road_x(w)
+
+    pygame.draw.rect(surface, ROAD_COLOR, (rx, 0, ROAD_WIDTH, h))
+
+    for i in range(1, LANE_COUNT):
+        lx = rx + i * LANE_WIDTH
+        draw_dashed_line(surface, LANE_LINE_COLOR, lx, h)
+
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
@@ -102,3 +135,13 @@ while running:
 
 pygame.quit()
 client.running = False
+
+screen.fill((30, 120, 30))
+draw_road(screen)
+
+for i, p in enumerate(client.players):
+    lane = i % LANE_COUNT
+    x = lane_center_x(lane, screen.get_width()) - 20
+    y = p["y"]
+
+    pygame.draw.rect(screen, (0, 255, 0), (x, y, 40, 40))
