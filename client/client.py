@@ -32,6 +32,7 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.room_code = None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -67,15 +68,14 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
-screen_width = 1000
-screen_height = 700
-player_size = 40
+font = pygame.font.SysFont(None, 22)
 
 client = Client()
 
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
+    client.room_code = rooms[0].get("room_code")
     client.connect(rooms[0]["host"])   # auto-join first found
 else:
     print("No rooms found.")
@@ -92,20 +92,13 @@ while running:
     if keys[pygame.K_RIGHT]: dx = 5
     if keys[pygame.K_UP]: dy = -5
     if keys[pygame.K_DOWN]: dy = 5
-    if client.players:
-        for p in client.players:
-            if hasattr(client, "id") and p["id"] == client.id:
-                next_x = p["x"] + dx
-                next_y = p["y"] + dy
-                if next_x < 0 or next_x > screen_width - player_size:
-                    dx = 0
-                if next_y < 0 or next_y > screen_height - player_size:
-                    dy = 0
-            break
     client.send_input(dx, dy)
 
     # draw
     screen.fill((30, 30, 30))
+    if client.room_code:
+        room_surface = font.render(f"Room Code: {client.room_code}", True, (255, 255, 255))
+        screen.blit(room_surface, (10, 35))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
