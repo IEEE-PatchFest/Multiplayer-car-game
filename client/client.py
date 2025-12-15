@@ -4,8 +4,10 @@ import json
 import pygame
 import time
 
+
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
+
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
@@ -65,6 +67,11 @@ class Client:
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
+
+pygame.font.init()
+font = pygame.font.SysFont(None, 24)
+
+
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
 
@@ -96,6 +103,11 @@ while running:
     screen.fill((30, 30, 30))
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+
+    fps = clock.get_fps()
+    fps_text = font.render(f"FPS: {int(fps)}", True, (255, 255, 255))
+    screen.blit(fps_text, (10, 10))  
+
 
     pygame.display.flip()
     clock.tick(60)
