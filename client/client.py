@@ -32,6 +32,8 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.render_players = {}   # id -> {x, y}
+        self.id = None 
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -53,6 +55,10 @@ class Client:
                         self.id = msg["id"]
                     elif msg["type"] == "state":
                         self.players = msg["players"]
+                        for p in self.players:
+                            pid = p["id"]
+                            if pid not in self.render_players:
+                                self.render_players[pid] = {"x": p["x"], "y": p["y"]}
             except:
                 break
 
@@ -63,6 +69,8 @@ class Client:
         except:
             pass
 
+def lerp(a, b, t):
+    return a + (b - a) * t
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
@@ -95,7 +103,25 @@ while running:
     # draw
     screen.fill((30, 30, 30))
     for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+        pid = p["id"]
+        draw_x = p["x"]
+        draw_y = p["y"]
+        if pid == client.id:
+            draw_x = p["x"]
+            draw_y = p["y"]
+        else:
+            rp = client.render_players[pid]
+            rp["x"] = lerp(rp["x"], p["x"], 0.15)
+            rp["y"] = lerp(rp["y"], p["y"], 0.15)
+            draw_x = rp["x"]
+            draw_y = rp["y"]
+
+        pygame.draw.rect(
+            screen,
+            (0, 255, 0),
+            (int(draw_x), int(draw_y), 40, 40)
+        )
+
 
     pygame.display.flip()
     clock.tick(60)
