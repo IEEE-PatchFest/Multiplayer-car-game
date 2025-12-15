@@ -32,6 +32,8 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.obstacles = []
+        self.id = None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -53,6 +55,7 @@ class Client:
                         self.id = msg["id"]
                     elif msg["type"] == "state":
                         self.players = msg["players"]
+                        self.obstacles = msg.get("obstacles", [])
             except:
                 break
 
@@ -67,6 +70,8 @@ class Client:
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
+pygame.display.set_caption("Obstacle Multiplayer Game")
+font = pygame.font.SysFont(None, 22)
 
 client = Client()
 
@@ -94,8 +99,21 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
+    for o in client.obstacles:
+        pygame.draw.rect(
+            screen,
+            (200, 60, 60),
+            (o["x"], o["y"], 50, 50)
+        )
     for p in client.players:
+        color = (0, 255, 0) if p.get("alive", True) else (120, 120, 120)
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+        score_text = font.render(
+            f"{p['id']} : {int(p.get('score', 0))}",
+            True,
+            (255, 255, 255)
+        )
+        screen.blit(score_text, (p["x"], p["y"] - 18))
 
     pygame.display.flip()
     clock.tick(60)

@@ -7,6 +7,14 @@ import string
 
 TCP_PORT = 50000
 DISCOVERY_PORT = 50001
+SCREEN_WIDTH = 1000
+SCREEN_HEIGHT = 700
+PLAYER_SIZE = 40
+OBSTACLE_SIZE = 50
+OBSTACLE_COUNT = 8
+SPAWN_X = 500
+SPAWN_Y = 350
+SPAWN_SAFE_RADIUS = 120
 
 def room_code():
     return ''.join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
@@ -15,7 +23,9 @@ class RoomServer:
     def __init__(self):
         self.code = room_code()
         self.clients = {}  # conn -> {"id": str, "x": int, "y": int}
+        self.obstacles = []
         self.running = True
+        self.spawn_obstacles()
 
     def start(self):
         print(f"[SERVER] Room created. Code: {self.code}")
@@ -53,7 +63,13 @@ class RoomServer:
         while self.running:
             conn, addr = srv.accept()
             pid = f"P{len(self.clients)+1}"
-            self.clients[conn] = {"id": pid, "x": 500, "y": 350}
+            self.clients[conn] = {
+                "id": pid,
+                "x": 500,
+                "y": 350,
+                "score": 0,
+                "alive": True
+            }
 
             conn.sendall(json.dumps({"type": "welcome", "id": pid}).encode()+b"\n")
             threading.Thread(target=self.client_receiver, args=(conn,), daemon=True).start()
@@ -73,21 +89,65 @@ class RoomServer:
 
                     # update only x,y
                     player = self.clients[conn]
-                    player["x"] += msg.get("dx", 0)
-                    player["y"] += msg.get("dy", 0)
+                    if not player or not player["alive"]:
+                        continue
+                    nx = player["x"] + msg.get("dx", 0)
+                    ny = player["y"] + msg.get("dy", 0)
+                    nx = max(0, min(nx, SCREEN_WIDTH - PLAYER_SIZE))
+                    ny = max(0, min(ny, SCREEN_HEIGHT - PLAYER_SIZE))
+                    if self.check_collision(nx, ny):
+                        player["score"] -= 5
+                        player["x"] = 500
+                        player["y"] = 350
+                    else:
+                        player["x"] = nx
+                        player["y"] = ny
 
             except:
                 break
 
         del self.clients[conn]
         conn.close()
+    
+    def spawn_obstacles(self):
+        self.obstacles = []
+        while len(self.obstacles) < OBSTACLE_COUNT:
+            ox = random.randint(0, SCREEN_WIDTH - OBSTACLE_SIZE)
+            oy = random.randint(0, SCREEN_HEIGHT - OBSTACLE_SIZE)
+            dx = ox - SPAWN_X
+            dy = oy - SPAWN_Y
+            distance_sq = dx * dx + dy * dy
+            if distance_sq < SPAWN_SAFE_RADIUS * SPAWN_SAFE_RADIUS:
+                continue
+            self.obstacles.append({
+                "x": ox,
+                "y": oy
+            })
 
+
+    def check_collision(self, x, y):
+        for o in self.obstacles:
+            if (
+                x < o["x"] + OBSTACLE_SIZE and
+                x + PLAYER_SIZE > o["x"] and
+                y < o["y"] + OBSTACLE_SIZE and
+                y + PLAYER_SIZE > o["y"]
+            ):
+                return True
+        return False
+    
     # Broadcast loop
     def game_loop(self):
         while self.running:
+            for p in self.clients.values():
+                if p["alive"]:
+                    p["score"] += 1 / 20
+                    if p["score"] <= -10:
+                        p["alive"] = False
             state = {
                 "type": "state",
-                "players": list(self.clients.values())
+                "players": list(self.clients.values()),
+                "obstacles": self.obstacles
             }
             data = json.dumps(state).encode() + b"\n"
 
