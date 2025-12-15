@@ -26,19 +26,26 @@ def discover_rooms(timeout=1.5):
             pass
 
     return found
+font = pygame.font.SysFont(None, 36)
 
 class Client:
     def __init__(self):
+        self.room_code = None
+
         self.sock = None
         self.players = []
         self.running = True
 
-    def connect(self, host):
+    def connect(self, host,port):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.connect((host, TCP_PORT))
+        self.sock.connect((host, port))
         threading.Thread(target=self.recv_loop, daemon=True).start()
 
     def recv_loop(self):
+        if msg["type"] == "welcome":
+            self.id = msg["id"]
+            self.room_code = msg.get("room_code")
+
         buf = b""
         while self.running:
             try:
@@ -74,11 +81,18 @@ rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
     client.connect(rooms[0]["host"])   # auto-join first found
+    # update window title with room info (name if available, otherwise host)
+    room_name = rooms[0].get("name", rooms[0].get("host", "Unknown")) if isinstance(rooms[0], dict) else str(rooms[0])
+    pygame.display.set_caption(f"Multiplayer Car Game - {room_name}")
 else:
     print("No rooms found.")
+    pygame.display.set_caption("Multiplayer Car Game (not connected)")
 
 running = True
 while running:
+    if client.room_code:
+        text = font.render(f"Room Code: {client.room_code}", True, (255, 255, 255))
+        screen.blit(text, (20, 20))
     dx = dy = 0
     for e in pygame.event.get():
         if e.type == pygame.QUIT:
