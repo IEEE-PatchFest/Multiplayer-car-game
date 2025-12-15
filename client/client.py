@@ -66,10 +66,9 @@ class Client:
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
+pygame.display.set_caption("PatchFest Multiplayer Racer")
 clock = pygame.time.Clock()
-
 client = Client()
-
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
