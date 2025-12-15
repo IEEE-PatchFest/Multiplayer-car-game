@@ -6,6 +6,17 @@ import time
 import random
 import math
 import os
+import logging
+from datetime import datetime
+
+# Configure logging
+logging.basicConfig(
+    level=logging.DEBUG,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
+
 STATE_HOME = "home"
 STATE_DISCOVERING = "discovering"
 STATE_ROOM_SELECT = "room_select"
@@ -19,6 +30,7 @@ PLAYER_SIZE = 40
 
 # Discover rooms
 def discover_rooms(timeout=1.5):
+    logger.info("🔍 Starting room discovery (timeout: %.1fs)...", timeout)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     sock.settimeout(0.4)
@@ -32,9 +44,12 @@ def discover_rooms(timeout=1.5):
             data, addr = sock.recvfrom(1024)
             info = json.loads(data.decode())
             found.append(info)
+            logger.info("✓ Found room: %s (Host: %s, Players: %d)", 
+                       info.get('code', 'Unknown'), addr[0], info.get('players', 0))
         except:
             pass
-
+    
+    logger.info("✓ Discovery complete - %d room(s) found", len(found))
     return found
 
 class Client:
@@ -45,11 +60,19 @@ class Client:
         self.connected = False
         self.room = None
         self.id = None
+        self.prev_player_count = 0
+        logger.info("🎮 Client initialized")
 
     def connect(self, host):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.connect((host, TCP_PORT))
-        threading.Thread(target=self.recv_loop, daemon=True).start()
+        logger.info("📡 Attempting to connect to server at %s:%d...", host, TCP_PORT)
+        try:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.sock.connect((host, TCP_PORT))
+            logger.info("✓ Connected to server %s", host)
+            threading.Thread(target=self.recv_loop, daemon=True).start()
+        except Exception as e:
+            logger.error("✗ Connection failed: %s", str(e))
+            raise
 
     def recv_loop(self):
         buf = b""
@@ -57,6 +80,7 @@ class Client:
             try:
                 data = self.sock.recv(4096)
                 if not data:
+                    logger.warning("⚠ Server disconnected")
                     break
                 buf += data
                 while b"\n" in buf:
@@ -66,17 +90,36 @@ class Client:
                         self.id = msg["id"]
                         self.room = msg.get("room")
                         self.connected = True
+                        logger.info("✓ Joined room '%s' with player ID: %s", self.room, self.id)
                     elif msg["type"] == "state":
+                        current_count = len(msg.get("players", []))
+                        if current_count != self.prev_player_count:
+                            logger.info("👥 Player count: %d", current_count)
+                            self.prev_player_count = current_count
+                            # Log player joins/leaves
+                            new_players = set(p["id"] for p in msg.get("players", []))
+                            old_players = set(p["id"] for p in self.players)
+                            joined = new_players - old_players
+                            left = old_players - new_players
+                            if joined:
+                                for pid in joined:
+                                    logger.info("➕ Player joined: %s", pid)
+                            if left:
+                                for pid in left:
+                                    logger.info("➖ Player left: %s", pid)
                         self.players = msg["players"]
-            except:
+            except json.JSONDecodeError as e:
+                logger.error("✗ JSON decode error: %s", str(e))
+            except Exception as e:
+                logger.error("✗ Recv loop error: %s", str(e))
                 break
 
     def send_input(self, dx, dy):
         msg = json.dumps({"dx": dx, "dy": dy}) + "\n"
         try:
             self.sock.sendall(msg.encode())
-        except:
-            pass
+        except Exception as e:
+            logger.error("✗ Failed to send input: %s", str(e))
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
@@ -143,9 +186,9 @@ if image_path:
         img = pygame.transform.smoothscale(img, screen.get_size())
         img.set_alpha(120)  # semi-transparent so it doesn't obstruct gameplay
         bg_surf.blit(img, (0, 0))
-        print("Loaded background image:", image_path)
+        logger.info("✓ Loaded background image: %s", image_path)
     except Exception as e:
-        print("Failed to load background image:", e)
+        logger.error("✗ Failed to load background image: %s", str(e))
 
 def choose_overlay_position(screen_rect, text_size, players, occupied_rects=None):
     """THE CODE HAS BEEN ADDED ACCORDINGLY TO THE NEED OF THE QUESTION"""
@@ -202,8 +245,8 @@ class Button:
         self.is_hovered = self.rect.collidepoint(pos)
 
 client = Client()
-
-# State management
+logger.info("🎮 PatchFest Multiplayer Racer starting...")
+logger.info("═" * 50)
 current_state = STATE_HOME
 discovered_rooms = []
 selected_room_idx = 0
@@ -223,8 +266,10 @@ while running:
         elif e.type == pygame.KEYDOWN:
             if current_state == STATE_HOME:
                 if e.key == pygame.K_j:  # J for Join Room
+                    logger.info("🎯 User selected: Join Room")
                     current_state = STATE_DISCOVERING
                 elif e.key == pygame.K_c:  # C for Create Room
+                    logger.info("🎯 User selected: Create Room")
                     current_state = STATE_DISCOVERING
             elif current_state == STATE_ROOM_SELECT:
                 if e.key == pygame.K_UP:
@@ -243,14 +288,17 @@ while running:
                     current_state = STATE_DISCOVERING
             elif current_state == STATE_ROOM_SELECT and start_button and start_button.is_clicked(mouse_pos):
                 if discovered_rooms:
-                    current_state = STATE_CONNECTING
                     room = discovered_rooms[selected_room_idx]
+                    logger.info("🎮 Joining room: %s", room.get("code", "Unknown"))
+                    current_state = STATE_CONNECTING
                     client.connect(room["host"])
             elif current_state == STATE_PLAYING and back_button and back_button.is_clicked(mouse_pos):
+                logger.info("🏠 Returning to home screen")
                 current_state = STATE_HOME
                 client.running = False
                 if client.sock:
                     client.sock.close()
+                logger.info("📡 Disconnected from server")
                 client = Client()
 
     # State: Home Screen
