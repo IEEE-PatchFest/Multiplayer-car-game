@@ -32,6 +32,9 @@ class Client:
         self.sock = None
         self.players = []
         self.running = True
+        self.is_host = False
+        self.room_code = None
+        self.connected = False
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -51,6 +54,7 @@ class Client:
                     msg = json.loads(line.decode())
                     if msg["type"] == "welcome":
                         self.id = msg["id"]
+                        self.connected = True
                     elif msg["type"] == "state":
                         self.players = msg["players"]
             except:
@@ -73,10 +77,11 @@ client = Client()
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
+    client.room_code = rooms[0]["room_code"]
     client.connect(rooms[0]["host"])   # auto-join first found
 else:
     print("No rooms found.")
-
+font = pygame.font.SysFont(None, 32)
 running = True
 while running:
     dx = dy = 0
@@ -94,8 +99,14 @@ while running:
 
     # draw
     screen.fill((30, 30, 30))
-    for p in client.players:
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
+    if client.room_code and len(client.players) <= 1:
+        room_text = font.render(f"Room Code: {client.room_code}", True, (255, 255, 255))
+        wait_text = font.render("Waiting for players...", True, (200, 200, 200))
+        screen.blit(room_text, (350, 300))
+        screen.blit(wait_text, (330, 350))
+    else:
+        for p in client.players:
+            pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
     pygame.display.flip()
     clock.tick(60)
