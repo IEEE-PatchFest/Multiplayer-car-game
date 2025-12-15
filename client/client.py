@@ -6,10 +6,15 @@ import time
 import random
 import math
 import os
+#The window title is already set correctly  at line 32
 
 
-#room code are shown here in the code, which room code visible and updates correctly when connected
-#the code is provided accordingly
+STATE_DISCOVERING = "discovering"
+STATE_ROOM_SELECT = "room_select"
+STATE_CONNECTING = "connecting"
+STATE_LOBBY = "lobby"
+STATE_PLAYING = "playing"
+
 DISCOVERY_PORT = 50001
 TCP_PORT = 50000
 PLAYER_SIZE = 40
@@ -41,6 +46,7 @@ class Client:
         self.running = True
         self.connected = False
         self.room = None
+        self.id = None
 
     def connect(self, host):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -77,9 +83,10 @@ class Client:
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
 screen = pygame.display.set_mode((1000, 700))
+pygame.display.set_caption("PatchFest Multiplayer Racer")
 clock = pygame.time.Clock()
-# overlay text settings
 font = pygame.font.Font(None, 28)
+font_large = pygame.font.Font(None, 48)
 OVERLAY_TEXT = "Use Arrow Keys to Move"
 OVERLAY_PADDING = 8
 
@@ -174,96 +181,165 @@ def choose_overlay_position(screen_rect, text_size, players, occupied_rects=None
     # fallback: top-left (should rarely be needed)
     return candidates[0]
 
+class Button:
+    def __init__(self, x, y, width, height, text, color, hover_color):
+        self.rect = pygame.Rect(x, y, width, height)
+        self.text = text
+        self.color = color
+        self.hover_color = hover_color
+        self.is_hovered = False
+    
+    def draw(self, screen, font):
+        color = self.hover_color if self.is_hovered else self.color
+        pygame.draw.rect(screen, color, self.rect)
+        pygame.draw.rect(screen, (255, 255, 255), self.rect, 2)
+        text_surf = font.render(self.text, True, (255, 255, 255))
+        text_rect = text_surf.get_rect(center=self.rect.center)
+        screen.blit(text_surf, text_rect)
+    
+    def is_clicked(self, pos):
+        return self.rect.collidepoint(pos)
+    
+    def update(self, pos):
+        self.is_hovered = self.rect.collidepoint(pos)
+
 client = Client()
 
-selected_room_code = None
-status = "Searching for rooms..."
-rooms = discover_rooms()
-if rooms:
-    print("Found rooms:", rooms)
-    status = "Connecting..."
-    selected_room_code = rooms[0].get("code")
-    client.connect(rooms[0]["host"])   # auto-join first found
-else:
-    status = "No rooms found."
+# State management
+current_state = STATE_DISCOVERING
+discovered_rooms = []
+selected_room_idx = 0
+start_button = None
 
 running = True
 while running:
     dx = dy = 0
+    mouse_pos = pygame.mouse.get_pos()
+    
     for e in pygame.event.get():
         if e.type == pygame.QUIT:
             running = False
-#file added accordingly to the need of the question
-    keys = pygame.key.get_pressed()
-    if keys[pygame.K_LEFT]: dx = -5
-    if keys[pygame.K_RIGHT]: dx = 5
-    if keys[pygame.K_UP]: dy = -5
-    if keys[pygame.K_DOWN]: dy = 5
+        elif e.type == pygame.KEYDOWN:
+            if current_state == STATE_ROOM_SELECT:
+                if e.key == pygame.K_UP:
+                    selected_room_idx = (selected_room_idx - 1) % len(discovered_rooms)
+                elif e.key == pygame.K_DOWN:
+                    selected_room_idx = (selected_room_idx + 1) % len(discovered_rooms)
+                elif e.key == pygame.K_RETURN and discovered_rooms:
+                    current_state = STATE_CONNECTING
+                    room = discovered_rooms[selected_room_idx]
+                    client.connect(room["host"])
+        elif e.type == pygame.MOUSEBUTTONDOWN:
+            if current_state == STATE_ROOM_SELECT and start_button and start_button.is_clicked(mouse_pos):
+                if discovered_rooms:
+                    current_state = STATE_CONNECTING
+                    room = discovered_rooms[selected_room_idx]
+                    client.connect(room["host"])
 
-    client.send_input(dx, dy)
+    # State: Discovering rooms
+    if current_state == STATE_DISCOVERING:
+        discovered_rooms = discover_rooms()
+        if discovered_rooms:
+            current_state = STATE_ROOM_SELECT
+            selected_room_idx = 0
+        else:
+            current_state = STATE_ROOM_SELECT
+            discovered_rooms = []
 
-    # draw
-    # draw subtle background (no per-frame heavy work)
-    screen.blit(bg_surf, (0, 0))
-    # Clamp player positions to screen bounds to prevent clipping/off-screen movement
-    sw, sh = screen.get_width(), screen.get_height()
-    for p in client.players:
-        p["x"] = int(max(0, min(p.get("x", 0), sw - PLAYER_SIZE)))
-        p["y"] = int(max(0, min(p.get("y", 0), sh - PLAYER_SIZE)))
-        pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
+    # State: Room Selection
+    if current_state == STATE_ROOM_SELECT:
+        screen.blit(bg_surf, (0, 0))
+        title = font_large.render("Select a Room", True, (255, 255, 255))
+        screen.blit(title, (screen.get_width() // 2 - title.get_width() // 2, 50))
+        
+        if discovered_rooms:
+            for i, room in enumerate(discovered_rooms):
+                color = (255, 255, 0) if i == selected_room_idx else (200, 200, 200)
+                text = font.render(f"Room: {room.get('code', 'Unknown')} - Players: {room.get('players', 0)}", True, color)
+                screen.blit(text, (100, 150 + i * 40))
+            hint = font.render("UP/DOWN to select, ENTER to join or click button", True, (150, 150, 150))
+            screen.blit(hint, (100, 150 + len(discovered_rooms) * 40 + 40))
+            
+            # Create and draw Start Game button
+            start_button = Button(
+                screen.get_width() // 2 - 100,
+                150 + len(discovered_rooms) * 40 + 100,
+                200,
+                50,
+                "Start Game",
+                (0, 150, 0),
+                (0, 200, 0)
+            )
+            start_button.update(mouse_pos)
+            start_button.draw(screen, font)
+        else:
+            no_rooms = font.render("No rooms found. Server may be offline.", True, (255, 100, 100))
+            screen.blit(no_rooms, (screen.get_width() // 2 - no_rooms.get_width() // 2, 300))
 
-    # update status
-    if client.connected:
-        status = "Connected!"
+    # State: Connecting
+    elif current_state == STATE_CONNECTING:
+        screen.blit(bg_surf, (0, 0))
+        connecting_text = font_large.render("Connecting...", True, (255, 255, 0))
+        screen.blit(connecting_text, (screen.get_width() // 2 - connecting_text.get_width() // 2, 300))
+        if client.connected:
+            current_state = STATE_PLAYING
 
-    # render connection statuses (stacked) and ensure they don't overlap players or other overlays
-    placed_overlays = []
-    status_lines = ["Searching for rooms...", "Connecting...", "Connected!"]
-    # show room code when discovered / connected
-    room_code = client.room or selected_room_code
-    if room_code:
-        status_lines.append(f"Room: {room_code}")
-    line_surfs = [font.render(s, True, (255, 255, 255)) for s in status_lines]
-    max_w = max(surf.get_width() for surf in line_surfs)
-    line_spacing = 4
-    total_h = sum(surf.get_height() for surf in line_surfs) + line_spacing * (len(line_surfs) - 1)
+    # State: Lobby (optional - could skip to playing)
+    elif current_state == STATE_LOBBY:
+        screen.blit(bg_surf, (0, 0))
+        lobby_text = font_large.render("Lobby", True, (0, 255, 0))
+        screen.blit(lobby_text, (screen.get_width() // 2 - lobby_text.get_width() // 2, 300))
+        room_info = font.render(f"Room: {client.room}", True, (200, 200, 200))
+        screen.blit(room_info, (screen.get_width() // 2 - room_info.get_width() // 2, 400))
+        current_state = STATE_PLAYING
 
-    sx_stat, sy_stat = choose_overlay_position(screen.get_rect(), (max_w, total_h), client.players, placed_overlays)
+    # State: Playing
+    elif current_state == STATE_PLAYING:
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT]: dx = -5
+        if keys[pygame.K_RIGHT]: dx = 5
+        if keys[pygame.K_UP]: dy = -5
+        if keys[pygame.K_DOWN]: dy = 5
 
-    bg_w_stat = max_w + OVERLAY_PADDING * 2
-    bg_h_stat = total_h + OVERLAY_PADDING * 2
-    bg_rect_stat = pygame.Rect(sx_stat - OVERLAY_PADDING, sy_stat - OVERLAY_PADDING, bg_w_stat, bg_h_stat)
-    placed_overlays.append(bg_rect_stat)
-    bg_surf_stat = pygame.Surface((bg_w_stat, bg_h_stat), pygame.SRCALPHA)
-    bg_surf_stat.fill((0, 0, 0, 180))
-    screen.blit(bg_surf_stat, (bg_rect_stat.x, bg_rect_stat.y))
+        client.send_input(dx, dy)
 
-    y_off = 0
-    for surf in line_surfs:
-        screen.blit(surf, (sx_stat, sy_stat + y_off))
-        y_off += surf.get_height() + line_spacing
+        # draw gameplay
+        screen.blit(bg_surf, (0, 0))
+        sw, sh = screen.get_width(), screen.get_height()
+        for p in client.players:
+            p["x"] = int(max(0, min(p.get("x", 0), sw - PLAYER_SIZE)))
+            p["y"] = int(max(0, min(p.get("y", 0), sh - PLAYER_SIZE)))
+            # Highlight local player
+            if getattr(client, "id", None) is not None and p.get("id") == client.id:
+                glow_surf = pygame.Surface((PLAYER_SIZE + 20, PLAYER_SIZE + 20), pygame.SRCALPHA)
+                pygame.draw.ellipse(glow_surf, (255, 255, 0, 100), glow_surf.get_rect())
+                screen.blit(glow_surf, (p["x"] - 10, p["y"] - 10))
+                pygame.draw.rect(screen, (0, 255, 100), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
+                pygame.draw.rect(screen, (255, 255, 0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE), 3)
+            else:
+                pygame.draw.rect(screen, (0, 255, 0), (p["x"], p["y"], PLAYER_SIZE, PLAYER_SIZE))
 
-    # render overlay text and ensure it doesn't overlap any players
-    text_surf = font.render(OVERLAY_TEXT, True, (255, 255, 255))
-    text_rect = text_surf.get_rect()
-    sx, sy = choose_overlay_position(screen.get_rect(), (text_rect.width, text_rect.height), client.players, placed_overlays)
+        # render overlay text
+        placed_overlays = []
+        text_surf = font.render(OVERLAY_TEXT, True, (255, 255, 255))
+        text_rect = text_surf.get_rect()
+        sx, sy = choose_overlay_position(screen.get_rect(), (text_rect.width, text_rect.height), client.players, placed_overlays)
+        bg_w = text_rect.width + OVERLAY_PADDING * 2
+        bg_h = text_rect.height + OVERLAY_PADDING * 2
+        bg_surf_text = pygame.Surface((bg_w, bg_h), pygame.SRCALPHA)
+        bg_surf_text.fill((0, 0, 0, 180))
+        screen.blit(bg_surf_text, (sx - OVERLAY_PADDING, sy - OVERLAY_PADDING))
+        screen.blit(text_surf, (sx, sy))
+        placed_overlays.append(pygame.Rect(sx - OVERLAY_PADDING, sy - OVERLAY_PADDING, bg_w, bg_h))
 
-    # background box (semi-transparent)
-    bg_w = text_rect.width + OVERLAY_PADDING * 2
-    bg_h = text_rect.height + OVERLAY_PADDING * 2
-    bg_surf = pygame.Surface((bg_w, bg_h), pygame.SRCALPHA)
-    bg_surf.fill((0, 0, 0, 180))
-    screen.blit(bg_surf, (sx - OVERLAY_PADDING, sy - OVERLAY_PADDING))
-    screen.blit(text_surf, (sx, sy))
+        # draw FPS
+        fps_surf = font.render(f"{clock.get_fps():.1f} FPS", True, (255, 255, 0))
+        fps_rect = fps_surf.get_rect(topright=(screen.get_width() - 10, 10))
+        fps_bg = pygame.Surface((fps_rect.width + 6, fps_rect.height + 6), pygame.SRCALPHA)
+        fps_bg.fill((0, 0, 0, 150))
+        screen.blit(fps_bg, (fps_rect.x - 3, fps_rect.y - 3))
+        screen.blit(fps_surf, fps_rect)
 
-    # draw FPS for adding frame per second as per the issue 3
-    fps_surf = font.render(f"{clock.get_fps():.1f} FPS", True, (255, 255, 0))
-    fps_rect = fps_surf.get_rect(topright=(screen.get_width() - 10, 10))
-    fps_bg = pygame.Surface((fps_rect.width + 6, fps_rect.height + 6), pygame.SRCALPHA)
-    fps_bg.fill((0, 0, 0, 150))
-    screen.blit(fps_bg, (fps_rect.x - 3, fps_rect.y - 3))
-    screen.blit(fps_surf, fps_rect)
- 
     pygame.display.flip()
     clock.tick(60)
 
