@@ -65,14 +65,17 @@ class Client:
 
 # ---------------------- PYGAME LOOP ----------------------
 pygame.init()
+font = pygame.font.SysFont(None, 36)
 screen = pygame.display.set_mode((1000, 700))
 clock = pygame.time.Clock()
 
 client = Client()
+room_code = None
 
 rooms = discover_rooms()
 if rooms:
     print("Found rooms:", rooms)
+    room_code = rooms[0].get("room_code")
     client.connect(rooms[0]["host"])   # auto-join first found
 else:
     print("No rooms found.")
@@ -93,7 +96,13 @@ while running:
     client.send_input(dx, dy)
 
     # draw
+    # draw
     screen.fill((30, 30, 30))
+
+    if room_code:
+        text = font.render(f"Room Code: {room_code}", True, (255, 255, 255))
+        screen.blit(text, (20, 20))
+
     for p in client.players:
         pygame.draw.rect(screen, (0,255,0), (p["x"], p["y"], 40, 40))
 
